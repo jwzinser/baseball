@@ -12,35 +12,35 @@ from wsw as wswi inner join wsw  on wswi.year between wsw.year-9 and wsw.year gr
 
 
 create or replace view cw as
-select wsw.year, wsw.name, 
+select wsw.year, wsw.name,
 sum(case when wswi.name=wsw.name then 1 else 0 end)  as n ,
-min(case when wswi.name=wsw.name then wswi.year else null end)  as miny 
+min(case when wswi.name=wsw.name then wswi.year else null end)  as window_start_year
 from wsw as wswi inner join wsw  on wswi.year between wsw.year-9 and wsw.year group by wsw.year, wsw.name order by wsw.year;
 
 
-select name,miny,max(n), max(year) from 
-cw  group by name, miny order by max(year)  ;
+select name,window_start_year,max(n), max(year) as max_year from
+cw  group by name, window_start_year order by max_year  ;
 
 
-select name,miny, max(year) from 
-cw where n>2 group by name, miny order by max(year)  ;
+select name,window_start_year, max(year) as max_year from
+cw where n>2 group by name, window_start_year order by max_year  ;
 
 
 
 -- hacerlo hacia atras y agrupar por fecha que inicia la cuenta
 create or replace view cw2 as
-select year, name,miny, n from (select   wsw.year, wsw.name, wswi.year as year2, wswi.name   as name2,
+select year, name,window_start_year, n from (select   wsw.year, wsw.name, wswi.year as compare_year, wswi.name   as name2,
   sum( case when wsw.name=wswi.name then 1 else 0 end ) over (partition by wsw.year order by  wswi.year  rows 9 preceding) as n,
-  min(case when wswi.name=wsw.name then wswi.year else null end) over (partition by wsw.year rows 9 preceding) as miny
-   from wsw cross join wsw as wswi 
-   where wswi.year<= wsw.year order by wsw.year, wswi.year )  as ss where year=year2;
-   
+  min(case when wswi.name=wsw.name then wswi.year else null end) over (partition by wsw.year rows 9 preceding) as window_start_year
+   from wsw cross join wsw as wswi
+   where wswi.year<= wsw.year order by wsw.year, wswi.year )  as ss where year=compare_year;
+
 -- same but mysql 5.7
 create or replace view cw3 as
-select year, name, miny, n from (select   wsw.year, wsw.name,
+select year, name, window_start_year, n from (select   wsw.year, wsw.name,
   sum( case when wsw.name=wswi.name then 1 else 0 end )  as n,
-  min(case when wswi.name=wsw.name then wswi.year else null end)  as miny
-   from wsw cross join wsw as wswi 
+  min(case when wswi.name=wsw.name then wswi.year else null end)  as window_start_year
+   from wsw cross join wsw as wswi
    where wswi.year > (wsw.year-10) and wswi.year < (wsw.year+1) group by wsw.year, wsw.name  order by wsw.year )  as ss ;
 
 /*
@@ -75,14 +75,14 @@ cw3
 | 2009   | New York Yankees | 2000   | 2   |
 +--------+------------------+--------+-----+
 */
-select name,miny, max(n) from 
-cw2 where n>2 group by name, miny order by miny  ;
+select name,window_start_year, max(n) from
+cw2 where n>2 group by name, window_start_year order by window_start_year  ;
 
-select name,miny, max(n) from 
-cw3 where n>2 and name like '%ankee%' group by name, miny order by miny  ;
+select name,window_start_year, max(n) from
+cw3 where n>2 and name like '%ankee%' group by name, window_start_year order by window_start_year  ;
 
 /*
-| name             | miny   | max   |
+| name             | window_start_year | max   |
 |------------------+--------+-------|
 | New York Yankees | 1923   | 4     |
 | New York Yankees | 1927   | 4     |
@@ -105,15 +105,15 @@ cw3 where n>2 and name like '%ankee%' group by name, miny order by miny  ;
 
 -- hacerlo hacia adelante y agrupar por fecha que culmina la cuenta
 create or replace view cw3 as
-select year, name,maxy, n from (select   wsw.year, wsw.name, wswi.year as year2, wswi.name   as name2,
+select year, name,window_end_year, n from (select   wsw.year, wsw.name, wswi.year as compare_year, wswi.name   as name2,
   sum( case when wsw.name=wswi.name then 1 else 0 end ) over (partition by wsw.year order by  wswi.year  rows between current row and 9 following) as n,
-  max(case when wswi.name=wsw.name then wswi.year else null end) over (partition by wsw.year   rows between current row and 9 following ) as maxy
-   from wsw cross join wsw as wswi 
-   where wswi.year>= wsw.year order by wsw.year, wswi.year )  as ss where year=year2;
+  max(case when wsw.name=wswi.name then wswi.year else null end) over (partition by wsw.year   rows between current row and 9 following ) as window_end_year
+   from wsw cross join wsw as wswi
+   where wswi.year>= wsw.year order by wsw.year, wswi.year )  as ss where year=compare_year;
 
 
-select name,maxy, max(n) from 
-cw3 where n>2 group by name, maxy order by maxy  ;
+select name,window_end_year, max(n) from
+cw3 where n>2 group by name, window_end_year order by window_end_year  ;
 
 
 
@@ -127,6 +127,6 @@ select wsw.*, row_number() over (order by year) as rn,row_number() over (partiti
              ) as grp
       from wsw;
 
-select name, count(*), min(year)
+select name, count(*), min(year) as min_year
 from cw4
-group by grp, name order by min(year);
+group by grp, name order by min_year;
